@@ -14,6 +14,18 @@
 # and the seeder is idempotent (updateOrCreate).
 set -Eeuo pipefail
 
+# Step 1 runs `git reset --hard`, which replaces this very file on disk while
+# bash is still reading it. Run from a stable /tmp copy so the logic is atomic.
+if [ "${KIKONEWS_BOOTSTRAP_COPY:-}" != "1" ]; then
+  SELF="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$(basename "$0")"
+  if [ -f "$SELF" ]; then
+    STABLE="/tmp/kikonews-first-deploy.$$.sh"
+    cp "$SELF" "$STABLE"; chmod 700 "$STABLE"
+    export KIKONEWS_BOOTSTRAP_COPY=1
+    exec bash "$STABLE" "$@"
+  fi
+fi
+
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/kikonews}"
 REPO_URL="${REPO_URL:-https://github.com/HelloLocky2023/kikonews.git}"
 BRANCH="${BRANCH:-main}"

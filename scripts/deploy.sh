@@ -3,6 +3,17 @@
 # Required environment: DEPLOY_DIR, PHP_BIN (optional), REPO_URL (optional), BRANCH (optional)
 set -Eeuo pipefail
 
+# `git reset --hard` below replaces this file on disk; run from a stable copy.
+if [ "${KIKONEWS_DEPLOY_COPY:-}" != "1" ]; then
+  SELF="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/$(basename "$0")"
+  if [ -f "$SELF" ]; then
+    STABLE="/tmp/kikonews-deploy.$$.sh"
+    cp "$SELF" "$STABLE"; chmod 700 "$STABLE"
+    export KIKONEWS_DEPLOY_COPY=1
+    exec bash "$STABLE" "$@"
+  fi
+fi
+
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/kikonews}"
 PHP_BIN="${PHP_BIN:-php}"
 BRANCH="${BRANCH:-main}"
