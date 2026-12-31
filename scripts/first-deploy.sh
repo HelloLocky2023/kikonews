@@ -177,12 +177,14 @@ if [ "${SKIP_NGINX:-}" != "1" ]; then
   fi
 fi
 
-# 9. Scheduler cron (idempotent).
+# 9. Scheduler + daily backup cron (idempotent).
 if [ "${SKIP_CRON:-}" != "1" ] && have crontab; then
   CRON_LINE="* * * * * cd $DEPLOY_DIR && $PHP_BIN artisan schedule:run >> /dev/null 2>&1"
-  ( crontab -l 2>/dev/null | grep -vF "artisan schedule:run" ; printf '%s\n' "$CRON_LINE" ) | crontab - \
-    || log "warning: could not install crontab entry"
-  log "scheduler cron installed"
+  BACKUP_LINE="30 3 * * * cd $DEPLOY_DIR && DEPLOY_DIR=$DEPLOY_DIR bash scripts/backup.sh >> /dev/null 2>&1"
+  ( crontab -l 2>/dev/null | grep -vF "artisan schedule:run" | grep -vF "scripts/backup.sh" ; \
+    printf '%s\n%s\n' "$CRON_LINE" "$BACKUP_LINE" ) | crontab - \
+    || log "warning: could not install crontab entries"
+  log "scheduler + daily backup cron installed"
 fi
 
 # 10. Local smoke test (DNS/TLS may not be ready yet, so resolve locally).

@@ -1,9 +1,9 @@
 # Kikonews — Delivery & Test Report
 
 **Date:** 2026-12-31 (UTC+8)
-**Repository:** https://github.com/HelloLocky2023/kikonews (`main`, initial delivery `8017684`, 10 commits, 277 tracked files; deployed `310a7dd`)
-**Server:** `140.150.227.150`, `/opt/kikonews` — Ubuntu 26.04.1 LTS, PHP 8.3.38, MySQL 8.4.13, Redis, Nginx + php8.3-fpm
-**Status:** code, content, database and Nginx site **deployed and verified over HTTP**; public HTTPS is **not live** because `kikonews.com` DNS does not point at this server (see §4).
+**Repository:** https://github.com/HelloLocky2023/kikonews (`main`, initial delivery `8017684`, 277+ tracked files)
+**Production server:** `140.150.227.27`, `/opt/kikonews` — Ubuntu 26.04.1 LTS, PHP 8.3.38, MySQL 8.4, Redis, Nginx + php8.3-fpm, host Nginx on 8080 behind a shared Docker gateway on 80, Cloudflare TLS in front
+**Status:** **live at https://kikonews.com** — public HTTP/HTTPS 200 confirmed to originate from this host; 17/17 health checks, 7 API endpoints, admin login, backups and sitemap verified; 0 Laravel log errors. See §2.2 and §4.
 
 ---
 
@@ -71,7 +71,10 @@ Additional content: **5 tool comparisons**, **32 keyword records** (no invented 
 | Nginx | `nginx -t` OK, site `kikonews` enabled, `fastcgi_pass unix:/run/php/php8.3-fpm.sock` |
 | Laravel log after final deploy | **0 errors** |
 | Config-cache resilience | `php artisan config:clear` (removes config.php) → `GET /` still **200**, then `config:cache` restored |
-| Public services untouched | dedicated `kikonews` MySQL database/user only; shared Redis with `kikonews:` prefix; other 4 Nginx sites and 2 cron entries intact |
+| Public services untouched | dedicated `kikonews` MySQL database/user only; shared Redis with `kikonews:` prefix; other Nginx sites, gateway server blocks and cron entries intact |
+| **Public HTTPS (via Cloudflare)** | **200** for `http://kikonews.com` and `https://kikonews.com`; a traceable `KIKO-PROBE-20261231` request appeared in `/var/log/nginx/kikonews-access.log` on this host, proving the origin |
+| **HTTPS scheme correctness** | `canonical`, `og:url`, JSON-LD, `sitemap.xml` `<loc>` and `robots.txt` Sitemap all emit `https://kikonews.com` after the gateway started forwarding `X-Forwarded-Proto https` |
+| Gateway coexistence | shared Docker gateway port 80 → `172.17.0.1:8080` → host Nginx → php8.3-fpm; `musemut.com`, `pixgoods.com`, `boostprt.com` still 200 |
 
 ### 2.3 Bugs found and fixed during real deployment
 
@@ -84,6 +87,9 @@ Static checks cannot catch runtime issues; the server run exposed and fixed:
 5. FPM socket detection preferred the generic symlink; changed to pick the versioned `php8.3-fpm.sock` first.
 6. `.env` was mode 600 `root:root`, so PHP-FPM (`www-data`) could only work while `bootstrap/cache/config.php` existed — a `config:clear` or `composer install` caused every page to 500 with "No application encryption key" / sqlite fallback. Fixed to `640 root:www-data`; verified by deleting the config cache and hitting `/` (200).
 7. `first-deploy.sh` / `deploy.sh` ran `git reset --hard` on their own file, so bash continued reading a mutated file and silently skipped later steps. Both now re-exec from a stable `/tmp` copy (`KIKONEWS_BOOTSTRAP_COPY` / `KIKONEWS_DEPLOY_COPY` guard).
+8. On the new host port 80 belongs to a shared Docker gateway whose config is a read-only bind mount. `sed -i` on the host file replaced the inode, so the container kept serving the old config and `kikonews.com` hit the catch-all `return 444` (curl `000`), even though the host file looked correct. Fixed by restarting the gateway container to re-mount, and by giving Kikonews its own gateway `server_name` block. Documented in README.
+9. The gateway overwrote Cloudflare's `X-Forwarded-Proto` with `$scheme` (`http`), so sitemap / robots / og:url / JSON-LD produced `http://` URLs on a `https://` site. The dedicated Kikonews server block now forwards `X-Forwarded-Proto https`; all absolute URLs verified as `https://`.
+10. `first-deploy.sh` installed only the scheduler cron; the daily backup cron is now installed idempotently by the same step.
 
 ### Content quality pass
 
@@ -102,32 +108,31 @@ Removed or rewrote unverifiable claims: fake "we tested N tools over X weeks" be
 
 | Item | Blocker | How to finish |
 | --- | --- | --- |
-| **Public `https://kikonews.com`** | DNS: `kikonews.com` A → 104.21.6.179 / 172.67.135.23 (Cloudflare), not `140.150.227.150` | Point the A record (and www) at `140.150.227.150` |
-| TLS certificate + `nginx-kikonews.conf` | HTTP-01 validation needs DNS pointing at this server; no certs exist yet | After DNS: `ENABLE_TLS=1 bash scripts/first-deploy.sh` (certbot --nginx), then `BASE_URL=https://kikonews.com bash scripts/health-check.sh` |
+| Origin TLS certificate | **Not needed** — Cloudflare terminates browser TLS and proxies plain HTTP to this origin; public `https://kikonews.com` is live (200) | If the site is ever moved off Cloudflare, run `ENABLE_TLS=1 bash scripts/first-deploy.sh` (certbot --nginx) |
+| DNS / Cloudflare origin | `kikonews.com` + `www` resolve to Cloudflare (104.21.6.179 / 172.67.135.23); the Cloudflare origin is `140.150.227.27`, verified by a traceable access-log entry | Keep the Cloudflare origin pointing at this host |
 | Queue worker supervisor | no supervisor installed on this server; no queued jobs are currently dispatched | Optional; install supervisor + worker with the same `REDIS_PREFIX` when jobs are added |
 | Vite production build | optional by design; no `package-lock.json` | Layout falls back to `public/assets/site.css` + `site.js`, both verified 200 |
 | `php artisan test` | production install uses `--no-dev`, phpunit absent | Install dev dependencies in a staging checkout |
 | GA4 / Search Console IDs, affiliate program approval | external accounts | Configure in admin settings; no IDs seeded |
 | 9 official URLs re-check | local proxy blocked them | Re-probe from the server, then set `last_verified_date` |
 
-**The site is live on the server over HTTP and passes all local checks, but the public domain is not yet serving it.** No claim is made that HTTPS / DNS is configured.
+**The site is live on the public HTTPS domain and passes all local checks.** The origin itself is HTTP (port 8080 behind the shared gateway), with Cloudflare terminating browser TLS — no origin certificate was issued. Everything in the original requirements is delivered and verified except the optional/operational items listed above.
 
 ## 5. Runbook
 
 ```bash
-# First-time / re-run bootstrap (idempotent)
+# First-time / re-run bootstrap (idempotent) — port 8080 because 80 is the shared gateway
 cd /opt/kikonews
 set -a; . /root/.kikonews-credentials; set +a
-bash scripts/first-deploy.sh
+NGINX_HTTP_PORT=8080 bash scripts/first-deploy.sh
 
 # Day-to-day deploy of latest main
 DEPLOY_DIR=/opt/kikonews bash scripts/deploy.sh
 
-# Verify before DNS is switched
+# Verify from the origin (no DNS dependency)
 RESOLVE=kikonews.com:80:127.0.0.1 BASE_URL=http://kikonews.com bash scripts/health-check.sh
 
-# After DNS + TLS
-ENABLE_TLS=1 bash scripts/first-deploy.sh
+# Verify the public HTTPS site
 BASE_URL=https://kikonews.com bash scripts/health-check.sh
 
 python3 scripts/python/verify_content.py
@@ -142,4 +147,4 @@ Rollback: `ROLLBACK_COMMIT=<sha> bash scripts/rollback.sh` (add `ROLLBACK_DB=1` 
 - AI content assistant is disabled by default (`AI_ENABLED=false`) and only used server-side from the admin quality-check action.
 - Tool free-plan text is deliberately conservative ("check the official site for current limits"); no prices are published.
 - Comparison pages are feature-positioning comparisons with sources, not hands-on benchmarks — stated on the page.
-- `robots.txt` and `sitemap.xml` generate absolute URLs from the request scheme, so they currently show `http://` through the HTTP bootstrap and automatically switch to `https://` once TLS/HTTPS is in front (`trustProxies` is enabled).
+- `robots.txt` and `sitemap.xml` generate absolute URLs from the request scheme. Cloudflare terminates TLS and the gateway forwards `X-Forwarded-Proto https` (`trustProxies` enabled), so they emit `https://` URLs even though the origin connection is plain HTTP.

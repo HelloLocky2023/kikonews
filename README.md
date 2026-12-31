@@ -39,7 +39,9 @@ DB_PASSWORD='...' ADMIN_EMAIL='you@example.com' ADMIN_PASSWORD='...' \
   bash scripts/first-deploy.sh
 ```
 
-`first-deploy.sh` verifies PHP >= 8.2 and required extensions, renders a mode-640 `root:www-data` `.env` with a generated `APP_KEY`, creates a dedicated MySQL database/user (never touching other databases), installs Composer dependencies, migrates, seeds, bootstraps the administrator, enables Nginx with the detected PHP-FPM socket, installs the scheduler cron and probes the site. It is idempotent: an existing `.env` is kept, no database is dropped, and the seeder uses `updateOrCreate`. Until a certificate exists it installs `scripts/nginx-bootstrap.conf` (HTTP-only, ACME-ready); once DNS points at the server, `ENABLE_TLS=1 bash scripts/first-deploy.sh` runs certbot and switches to `scripts/nginx-kikonews.conf`. `RESOLVE=domain:80:127.0.0.1 BASE_URL=http://domain bash scripts/health-check.sh` runs the full smoke test before DNS/TLS is live.
+`first-deploy.sh` verifies PHP >= 8.2 and required extensions, renders a mode-640 `root:www-data` `.env` with a generated `APP_KEY`, creates a dedicated MySQL database/user (never touching other databases), installs Composer dependencies, migrates, seeds, bootstraps the administrator, enables Nginx with the detected PHP-FPM socket, installs the scheduler + daily backup crons and probes the site. It is idempotent: an existing `.env` is kept, no database is dropped, and the seeder uses `updateOrCreate`. Until a certificate exists it installs `scripts/nginx-bootstrap.conf` (HTTP-only, ACME-ready); on a host with direct DNS, `ENABLE_TLS=1 bash scripts/first-deploy.sh` runs certbot and switches to `scripts/nginx-kikonews.conf`. `RESOLVE=domain:80:127.0.0.1 BASE_URL=http://domain bash scripts/health-check.sh` runs the full smoke test before DNS/TLS is live.
+
+If port 80 belongs to a shared reverse proxy, deploy with `NGINX_HTTP_PORT=8080` and add the domain to that gateway's `server_name` (see "Current deployment").
 
 Manual equivalent:
 
@@ -82,11 +84,14 @@ python3 scripts/python/verify_content.py
 
 ## Current deployment (2026-12-31)
 
-Deployed on `140.150.227.150` at `/opt/kikonews` (Ubuntu 26.04, PHP 8.3.38, MySQL 8.4, Redis, Nginx + php8.3-fpm). MySQL database/user `kikonews`, Redis prefix `kikonews:`, scheduler cron and daily 03:30 backup cron installed, Nginx site `kikonews` enabled with `scripts/nginx-bootstrap.conf`.
+Production host `140.150.227.27` at `/opt/kikonews` (Ubuntu 26.04, PHP 8.3.38, MySQL 8.4, Redis, Nginx + php8.3-fpm). Dedicated MySQL database/user `kikonews`, Redis prefix `kikonews:`, 24 tables, scheduler cron + daily 03:30 backup cron, `nginx-bootstrap.conf` on host port **8080**.
+
+Port 80 belongs to a shared Docker reverse proxy (`agent-engineering-journal-nginx-1`) whose config is bind-mounted read-only. Editing the host file requires `docker restart agent-engineering-journal-nginx-1` to re-mount — `sed -i` changes the inode and the container keeps reading the old one. The gateway has a dedicated `kikonews.com` / `www.kikonews.com` server block proxying to `172.17.0.1:8080` with `X-Forwarded-Proto https`: Cloudflare terminates browser TLS, the origin stays HTTP, and sitemap / robots / og / JSON-LD correctly emit `https://` URLs. Other sites on the gateway are untouched.
 
 - `.env` is mode 640 `root:www-data` with a real `APP_KEY` and DB password (PHP-FPM can read it even without the config cache); generated admin credentials live in `/root/.kikonews-credentials` (mode 600) on the server.
-- `kikonews.com` currently resolves to Cloudflare (104.21.6.179 / 172.67.135.23), **not to this server**. Therefore no TLS certificate has been issued and the public `https://kikonews.com` is not live yet. To finish: point the DNS A record at `140.150.227.150`, then run `ENABLE_TLS=1 bash scripts/first-deploy.sh` on the server and `BASE_URL=https://kikonews.com bash scripts/health-check.sh`.
-- Local verification (before DNS): `RESOLVE=kikonews.com:80:127.0.0.1 BASE_URL=http://kikonews.com bash scripts/health-check.sh` — all 17 checks pass.
+- Public `http://kikonews.com` and `https://kikonews.com` both return 200 through Cloudflare; a traceable request was confirmed in `/var/log/nginx/kikonews-access.log`, proving the origin is this host — no origin certificate is needed.
+- Verified: `RESOLVE=kikonews.com:80:127.0.0.1 BASE_URL=http://kikonews.com bash scripts/health-check.sh` — 17/17 pass; 7 API endpoints 200; admin login 302 → dashboard 200; sitemap 157 URLs; 0 Laravel log errors.
+- Re-deploy on this host: `set -a; . /root/.kikonews-credentials; set +a; NGINX_HTTP_PORT=8080 bash scripts/first-deploy.sh`.
 
 ## Day-to-day operations
 
