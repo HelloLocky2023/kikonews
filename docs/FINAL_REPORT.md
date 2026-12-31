@@ -1,8 +1,9 @@
 # Kikonews — Delivery & Test Report
 
 **Date:** 2026-12-31 (UTC+8)
-**Repository:** https://github.com/HelloLocky2023/kikonews (`main`, initial delivery commit `8017684`)
-**Status:** code and content complete and pushed; **server deployment not executed in this session** (see §4).
+**Repository:** https://github.com/HelloLocky2023/kikonews (`main`, initial delivery `8017684`, 7 commits, 277 tracked files)
+**Server:** `140.150.227.150`, `/opt/kikonews` — Ubuntu 26.04.1 LTS, PHP 8.3.38, MySQL 8.4.13, Redis, Nginx + php8.3-fpm
+**Status:** code, content, database and Nginx site **deployed and verified over HTTP**; public HTTPS is **not live** because `kikonews.com` DNS does not point at this server (see §4).
 
 ---
 
@@ -10,42 +11,76 @@
 
 | Requirement | Delivered | Evidence |
 | --- | --- | --- |
-| Laravel 12 / PHP 8.2+ / MySQL 8 / Redis / Nginx + PHP-FPM | ✅ | `composer.json`, `config/`, `scripts/nginx-kikonews.conf` |
+| Laravel 12 / PHP 8.2+ / MySQL 8 / Redis / Nginx + PHP-FPM | ✅ | `composer.json` (Laravel 12.78.0 installed), `config/`, `scripts/nginx-kikonews.conf`, `scripts/nginx-bootstrap.conf` |
 | Blade front-end + components + independent pages | ✅ | 38 Blade views under `resources/views` |
 | 7 pillars + sub-categories | ✅ | **42 categories** (7 top-level + 35 children) |
 | ≥3 English articles per module, ≥21 total | ✅ | **21 articles**, exactly 3 per pillar, **33,287 words**; each has H2 structure, FAQ, Action Checklist |
 | ≥30 real usable resources | ✅ | **51 resources**: 39 Kikonews original downloads + 12 official external sources |
-| Original files downloadable, with previews and clear licensing | ✅ | `resources/downloads/**` (MD/CSV/JSON/SVG), 40 SVG previews, 7 pillar covers; explicit license fields |
+| Original files downloadable, with previews and clear licensing | ✅ | `resources/downloads/**` (MD/CSV/JSON/SVG), 40 SVG previews, 7 pillar covers; explicit license fields; live download verified |
 | Tool info with sources / verification date | ✅ | **30 tools** with official URLs; `last_verified_date` set only where the official URL was reachable on 2026-12-31 |
-| Complete admin panel | ✅ | Dashboard, 10 CRUD modules, settings, messages, newsletters (CSV export), operation logs, password change, uploads, AI quality check |
-| SEO | ✅ | `SeoService` (title/description/canonical/OG/Twitter/JSON-LD), `sitemap.xml`, `robots.txt`, `rss.xml`, breadcrumbs, noindex on admin/search |
+| Complete admin panel | ✅ | Dashboard, 10 CRUD modules, settings, messages, newsletters (CSV export), operation logs, password change, uploads, AI quality check; **live login verified** |
+| SEO | ✅ | `SeoService`, `sitemap.xml` (157 URLs), `robots.txt`, `rss.xml`, breadcrumbs, noindex on admin/search |
 | Affiliate compliance & click stats | ✅ | `/go/` + `/out/` with open-redirect protection, 3 click-log tables, disclosure page; **no affiliate link seeded** (`affiliate_status=none`) |
-| Station search / read-only API | ✅ | `/search`, `/api/v1/*` (published content only) |
-| Migrations, queues, scheduler | ✅ | 3 migration files / 20 tables, `QUEUE_CONNECTION=redis`, daily `kikonews:refresh-stats` |
-| GitHub management | ✅ | Public repo created, single initial commit, `main` default branch, 275 files |
-| Deploy / rollback / backup / health-check scripts | ✅ | `scripts/*.sh` (executable), plus Nginx config and Python verifier |
+| Station search / read-only API | ✅ | `/search`, `/api/v1/*` (published content only); 7 endpoints return 200 |
+| Migrations, queues, scheduler | ✅ | 3 migration files / 24 tables on server, `QUEUE_CONNECTION=redis`, daily `kikonews:refresh-stats`, scheduler cron installed |
+| GitHub management | ✅ | Public repo, `main` default branch, 7 commits, 277 tracked files |
+| Deploy / rollback / backup / health-check scripts | ✅ | `scripts/first-deploy.sh`, `deploy.sh`, `rollback.sh`, `backup.sh` (verified), `health-check.sh` (17/17 pass), Nginx configs |
 | Python auxiliary | ✅ | `scripts/python/verify_content.py` (stdlib only) |
 | Final report | ✅ | this document |
 
 Additional content: **5 tool comparisons**, **32 keyword records** (no invented volume/difficulty), **15 tags**, **3 version history entries**, **4 301 redirects**, website settings seeded with empty GA4 / verification IDs (no third-party script loads by default).
 
-## 2. Test results (all executed locally)
+## 2. Test results
+
+### 2.1 Static / local (before deployment)
 
 | Test | Method | Result |
 | --- | --- | --- |
-| Content integrity | `python3 scripts/python/verify_content.py` | **PASS** — 0 errors, 3 expected placeholder warnings |
+| Content integrity | `python3 scripts/python/verify_content.py` | **PASS** — 0 errors, 5 expected placeholder warnings (guard strings in scripts) |
 | Article quality | 21 files checked for ≥1000 words, ≥5 H2, FAQ, Action Checklist | **PASS** |
 | Pillar coverage | 3 articles per pillar | **PASS** (7 × 3) |
-| Download file integrity | 39 files exist with byte-exact size match to seed manifest; no path traversal in `file_path` | **PASS** |
-| Preview/cover resolution | every referenced `/previews/*`, `/images/*` exists under `public/` | **PASS** |
+| Download file integrity | 39 files with byte-exact size match to seed manifest; no path traversal | **PASS** |
+| Preview/cover resolution | every referenced `/previews/*`, `/images/*` exists | **PASS** |
 | Cross-reference integrity | categories / tags / tool categories / tool slugs / comparison tool ids | **PASS** (0 broken refs) |
-| Internal links in articles | all `kikonews.com/resources|templates/*` links resolve to a seeded resource | **PASS** (5 links, 4 previously fabricated fixed) |
-| PHP bracket balance | lexical scan of 85 PHP files | **PASS** (0 errors) |
-| View references | 23 `view()`/`@extends`/`@include` targets checked | **PASS** (all exist) |
-| Route names | 134 defined vs 12 statically used in views/controllers | **PASS** (0 undefined) |
-| Secrets scan | regex over 275 tracked text files | **PASS** — no keys/passwords; only `.env.example` placeholders and deploy-script guard strings |
-| Official URL reachability | HTTP probe of 42 official URLs | 31 × 200, 10 × 401/403 (bot protection), 9 × 000 (local proxy block). `last_verified_date` set only for reachable ones |
-| Git delivery | `git push -u origin main` | **PASS** — remote commit `8017684`, 275 files |
+| Internal links in articles | all `kikonews.com/resources\|templates/*` links resolve to seeded resources | **PASS** (5 links, 4 fabricated fixed) |
+| PHP bracket balance | lexical scan of 85 PHP files | **PASS** (0 errors) — note: cannot replace `php -l`, see §2.3 |
+| View references / route names | 23 view targets, 134 defined routes | **PASS** |
+| Secrets scan | regex over tracked text files | **PASS** — no keys/passwords; only `.env.example` placeholders and guard strings |
+| Official URL reachability | HTTP probe of 42 official URLs | 31 × 200, 10 × 401/403 (bot protection), 9 × 000 (local proxy block); `last_verified_date` only for reachable |
+| Shell syntax | `bash -n` on 5 scripts | **PASS** |
+
+### 2.2 On server / live (after deployment)
+
+| Test | Result |
+| --- | --- |
+| Real PHP lint, all app/config/database/routes/tests files | **PASS**, 0 errors (after fixing `User.php`, §2.3) |
+| `composer install --no-dev` | **PASS**, 77 packages, Laravel 12.78.0; lock hash synced |
+| `php artisan migrate --force` | **PASS**, 4 migrations, 24 tables |
+| `php artisan db:seed --force --class=KikonewsSeeder` | **PASS** — 42 categories, 21 articles, 51 resources, 30 tools, 5 comparisons, 32 keywords; idempotent on repeats |
+| Row counts (MySQL) | 21 articles / 51 resources / 30 tools / 42 categories / 1 admin user |
+| `php artisan route:list --json` | **146 routes**, GET\|HEAD/POST/PUT/DELETE |
+| `php artisan config:cache / route:cache / view:cache` | **PASS** |
+| `scripts/health-check.sh` (17 paths, local resolve) | **17/17 PASS** incl. sitemap/robots/rss, 404 and `/go/` guard |
+| `/api/v1/*` | 7 endpoints **200**; `/up` 200 |
+| Admin login (CSRF + real credentials) | POST `/admin/login` → 302, `/admin` → 200, "Dashboard \| Kikonews Admin" |
+| Download `/download/1` | 200, `Content-Disposition: attachment; filename=ai-video-prompt-pack.md`, `text/markdown`, 1168 bytes, nosniff |
+| Static fallback | `/assets/site.css` and `/assets/site.js` → 200 (no Vite build required) |
+| `sitemap.xml` | 200, 157 `<loc>` entries |
+| `scripts/backup.sh` | **PASS** — `db-*.sql.gz` (116K) + `files-*.tar.gz` (16K) generated |
+| Crontab | scheduler `* * * * * artisan schedule:run` + daily 03:30 backup; existing projects' cron lines preserved |
+| Nginx | `nginx -t` OK, site `kikonews` enabled, `fastcgi_pass unix:/run/php/php8.3-fpm.sock` |
+| Laravel log after final deploy | **0 errors** |
+| Public services untouched | dedicated `kikonews` MySQL database/user only; shared Redis with `kikonews:` prefix; other 4 Nginx sites and 2 cron entries intact |
+
+### 2.3 Bugs found and fixed during real deployment
+
+Static checks cannot catch runtime issues; the server run exposed and fixed:
+
+1. `app/Models/User.php` had duplicate `use` statements and duplicate `casts()` keys → PHP fatal error on seed. Fixed; full `php -l` scan afterwards is clean.
+2. Laravel 12's `$middleware->throttleApi()` needs a named `api` rate limiter; `/api/v1/*` returned 500 "Rate limiter [api] is not defined". Added `RateLimiter::for('api', ...)` in `AppServiceProvider`.
+3. Skeleton `public/robots.txt` shadowed `FeedController::robots()`, so the sitemap directive was missing. Removed the static file; `robots.txt` now includes `Sitemap:`.
+4. `composer.lock` content-hash did not match `composer.json` (warning on every install). Synced with `composer update --lock`.
+5. FPM socket detection preferred the generic symlink; changed to pick the versioned `php8.3-fpm.sock` first.
 
 ### Content quality pass
 
@@ -53,43 +88,50 @@ Removed or rewrote unverifiable claims: fake "we tested N tools over X weeks" be
 
 ## 3. Security review highlights
 
-- Credentials never written to git: `.env`, `*.log`, `/backups/`, `/vendor`, `/node_modules` ignored; server password and AI key were only ever passed via environment variables.
+- Credentials never written to git: `.env` (mode 600 on the server), `*.log`, `/backups/`, `/vendor`, `/node_modules` ignored. Generated DB/admin passwords live in `/root/.kikonews-credentials` (mode 600); the SSH password and AI key were only ever passed via environment variables.
 - Download delivery: published + `original_download` only, `realpath` containment under `resources/downloads`, nosniff header, hashed IP logging; Nginx denies direct file access.
 - Redirect guard rejects internal hosts, private/loopback ranges and bare IPs; affiliate/external clicks logged separately.
 - Forms: CSRF + honeypot + throttle; only salted IP hashes stored.
 - `SecureHeaders` middleware: nosniff, X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS on HTTPS.
 - No fabricated pricing, ratings, benchmarks, search volumes or affiliate relationships.
 
-## 4. Not completed in this session (honest status)
-
-The following require server access. **The SSH password used earlier was session-scoped and is no longer available in this environment**, so remote execution was impossible (`Permission denied (publickey,password)` on 140.150.227.150). Local PHP/Composer is also unavailable, so PHP lint and `artisan` commands could not be executed here.
+## 4. Remaining / not completed (honest status)
 
 | Item | Blocker | How to finish |
 | --- | --- | --- |
-| `composer install`, `php artisan migrate --force`, `db:seed --force` | no server access / no local PHP | run the First-time server setup in `README.md` |
-| `php artisan kikonews:init-admin` (real admin account) | no credentials | run with `--email` / `--password` on the server |
-| Nginx site activation, TLS certificate, DNS for kikonews.com | no server access | `scripts/nginx-kikonews.conf` + certbot + DNS A record |
-| Live HTTP smoke test (`scripts/health-check.sh`) | site not deployed | run after deployment |
-| `php -l` / `php artisan test` / `route:list` | no local PHP runtime | run on server (PHP >= 8.2) |
-| Queue worker supervisor, scheduler crontab, backup cron | no server access | see README "Scheduler / queue" |
-| Google Analytics / Search Console IDs, affiliate program approval | external accounts | configure in admin settings; no IDs seeded |
-| Vite production build | optional by design | layout falls back to `public/assets/site.css` + `site.js`; `deploy.sh` builds when npm is available |
+| **Public `https://kikonews.com`** | DNS: `kikonews.com` A → 104.21.6.179 / 172.67.135.23 (Cloudflare), not `140.150.227.150` | Point the A record (and www) at `140.150.227.150` |
+| TLS certificate + `nginx-kikonews.conf` | HTTP-01 validation needs DNS pointing at this server; no certs exist yet | After DNS: `ENABLE_TLS=1 bash scripts/first-deploy.sh` (certbot --nginx), then `BASE_URL=https://kikonews.com bash scripts/health-check.sh` |
+| Queue worker supervisor | no supervisor installed on this server; no queued jobs are currently dispatched | Optional; install supervisor + worker with the same `REDIS_PREFIX` when jobs are added |
+| Vite production build | optional by design; no `package-lock.json` | Layout falls back to `public/assets/site.css` + `site.js`, both verified 200 |
+| `php artisan test` | production install uses `--no-dev`, phpunit absent | Install dev dependencies in a staging checkout |
+| GA4 / Search Console IDs, affiliate program approval | external accounts | Configure in admin settings; no IDs seeded |
+| 9 official URLs re-check | local proxy blocked them | Re-probe from the server, then set `last_verified_date` |
 
-**No claim is made that the site is live or that migrations ran.** Everything up to the deployment boundary is committed and verifiable.
+**The site is live on the server over HTTP and passes all local checks, but the public domain is not yet serving it.** No claim is made that HTTPS / DNS is configured.
 
-## 5. Finish-line runbook
+## 5. Runbook
 
 ```bash
-# on the server, with real credentials in .env
+# First-time / re-run bootstrap (idempotent)
 cd /opt/kikonews
-bash scripts/deploy.sh                       # backup -> git -> composer -> migrate -> seed -> caches -> health check
-php artisan kikonews:init-admin --email=... --password='...'
-python3 scripts/python/verify_content.py
+set -a; . /root/.kikonews-credentials; set +a
+bash scripts/first-deploy.sh
+
+# Day-to-day deploy of latest main
+DEPLOY_DIR=/opt/kikonews bash scripts/deploy.sh
+
+# Verify before DNS is switched
+RESOLVE=kikonews.com:80:127.0.0.1 BASE_URL=http://kikonews.com bash scripts/health-check.sh
+
+# After DNS + TLS
+ENABLE_TLS=1 bash scripts/first-deploy.sh
 BASE_URL=https://kikonews.com bash scripts/health-check.sh
+
+python3 scripts/python/verify_content.py
 php artisan route:list | head -40
 ```
 
-If a deploy misbehaves: `ROLLBACK_COMMIT=<sha> bash scripts/rollback.sh`; for a DB dump restore use the latest `backups/db-*.sql.gz` produced by `scripts/backup.sh`.
+Rollback: `ROLLBACK_COMMIT=<sha> bash scripts/rollback.sh` (add `ROLLBACK_DB=1` only for a deliberate migration rollback); restore the latest `backups/db-*.sql.gz` from `scripts/backup.sh` if needed.
 
 ## 6. Known limitations
 
@@ -97,4 +139,4 @@ If a deploy misbehaves: `ROLLBACK_COMMIT=<sha> bash scripts/rollback.sh`; for a 
 - AI content assistant is disabled by default (`AI_ENABLED=false`) and only used server-side from the admin quality-check action.
 - Tool free-plan text is deliberately conservative ("check the official site for current limits"); no prices are published.
 - Comparison pages are feature-positioning comparisons with sources, not hands-on benchmarks — stated on the page.
-- 9 official URLs could not be probed from this network; they are seeded without a `last_verified_date` and should be re-checked from the server.
+- `robots.txt` and `sitemap.xml` generate absolute URLs from the request scheme, so they currently show `http://` through the HTTP bootstrap and automatically switch to `https://` once TLS/HTTPS is in front (`trustProxies` is enabled).
