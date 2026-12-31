@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Smoke test for a running Kikonews instance.
 BASE_URL="${BASE_URL:-https://kikonews.com}"
+# Optional local probing before DNS/TLS is ready: RESOLVE=kikonews.com:80:127.0.0.1
+CURL_OPTS=()
+[ -n "${RESOLVE:-}" ] && CURL_OPTS+=(--resolve "$RESOLVE")
 FAIL=0
 check(){ # path expected_code expected_substring(optional)
   local p="$1" want="$2" needle="${3:-}"
   local out code
-  out="$(curl -sS -L -m 15 -w '\n%{http_code}' "$BASE_URL$p" 2>/dev/null || true)"
+  out="$(curl -sS -L -m 15 "${CURL_OPTS[@]}" -w '\n%{http_code}' "$BASE_URL$p" 2>/dev/null || true)"
   code="$(printf '%s' "$out" | tail -1)"
   if [ "$code" != "$want" ]; then echo "FAIL $p -> $code (want $want)"; FAIL=1; return; fi
   if [ -n "$needle" ] && ! printf '%s' "$out" | grep -qi -- "$needle"; then
