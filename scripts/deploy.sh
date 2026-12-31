@@ -67,7 +67,7 @@ fi
 "$PHP_BIN" artisan down --retry=60 || true
 "$PHP_BIN" artisan migrate --force || { "$PHP_BIN" artisan up; die "migrate failed"; }
 "$PHP_BIN" artisan db:seed --force --class="Database\\Seeders\\KikonewsSeeder" || { "$PHP_BIN" artisan up; die "seed failed"; }
-"$PHP_BIN" artisan storage:link 2>/dev/null || true
+[ -L public/storage ] || "$PHP_BIN" artisan storage:link 2>/dev/null || true
 "$PHP_BIN" artisan config:clear && "$PHP_BIN" artisan cache:clear
 "$PHP_BIN" artisan config:cache && "$PHP_BIN" artisan route:cache && "$PHP_BIN" artisan view:cache
 "$PHP_BIN" artisan queue:restart 2>/dev/null || true

@@ -127,7 +127,7 @@ env -u NODE_OPTIONS composer install --no-dev --no-interaction --prefer-dist --o
 # 5. Migrate, seed, caches.
 "$PHP_BIN" artisan migrate --force || die "migrate failed"
 "$PHP_BIN" artisan db:seed --force --class="Database\\Seeders\\KikonewsSeeder" || die "seed failed"
-"$PHP_BIN" artisan storage:link 2>/dev/null || true
+[ -L public/storage ] || "$PHP_BIN" artisan storage:link 2>/dev/null || true
 "$PHP_BIN" artisan config:clear && "$PHP_BIN" artisan cache:clear
 "$PHP_BIN" artisan config:cache && "$PHP_BIN" artisan route:cache && "$PHP_BIN" artisan view:cache
 
