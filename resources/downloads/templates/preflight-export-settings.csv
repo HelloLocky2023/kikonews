@@ -1,0 +1,5 @@
+platform,aspect_ratio,resolution,fps,audio_target,caption_file,max_notes
+YouTube Shorts,9:16,1080x1920,30,normalize to your project target,.srt,Check current platform guidance
+Instagram Reels,9:16,1080x1920,30,same as project,.srt,Keep text in safe margins
+TikTok,9:16,1080x1920,30,same as project,.srt,Avoid UI overlap
+YouTube long-form,16:9,1920x1080,24/30,same as project,.srt or .vtt,Match source frame rate

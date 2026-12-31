@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="2560" height="1440" viewBox="0 0 2560 1440" role="img" aria-label="YouTube banner safe zone guide">
+  <title>YouTube Banner Safe Zone Guide</title>
+  <desc>Guide showing the 1546x423 central safe area for text and logos on a 2560x1440 banner.</desc>
+  <rect width="2560" height="1440" fill="#eef1f8"/>
+  <rect x="507" y="508" width="1546" height="423" fill="#ffffff" stroke="#5b5bd6" stroke-width="6"/>
+  <text x="1280" y="690" font-family="Arial,Helvetica,sans-serif" font-size="64" fill="#1d2340" text-anchor="middle">SAFE AREA — text &amp; logos</text>
+  <text x="1280" y="780" font-family="Arial,Helvetica,sans-serif" font-size="38" fill="#5a6180" text-anchor="middle">1546 x 423 px · keep key content inside</text>
+  <text x="1280" y="200" font-family="Arial,Helvetica,sans-serif" font-size="40" fill="#8a90aa" text-anchor="middle">Full canvas 2560 x 1440 · outer areas may be cropped on TV and mobile</text>
+  <text x="1280" y="1300" font-family="Arial,Helvetica,sans-serif" font-size="36" fill="#8a90aa" text-anchor="middle">Kikonews original template · free for personal and commercial use</text>
+</svg>

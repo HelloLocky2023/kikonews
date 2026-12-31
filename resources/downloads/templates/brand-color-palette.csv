@@ -1,0 +1,6 @@
+role,hex,usage,contrast_note
+Primary,#5B5BD6,"Buttons, links, recurring thumbnail accent",Check white text contrast before use
+Ink,#1D2340,Headings and body text,High contrast on light backgrounds
+Accent,#F2A65A,Occasional highlight only,Do not use for small text
+Surface,#EEF1F8,Card and panel backgrounds,Keep text dark on this surface
+Success,#197A51,Status labels,Pair with light background

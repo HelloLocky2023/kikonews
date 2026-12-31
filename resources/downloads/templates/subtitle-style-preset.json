@@ -1,0 +1,28 @@
+{
+  "name": "Kikonews readable captions preset",
+  "version": "1.0",
+  "description": "Editor-agnostic caption style values. Apply the equivalent settings in your editor; this file is a reference, not an executable plugin.",
+  "license": "Kikonews Original License (free for personal and commercial use; modification allowed; redistribution of the standalone file is not permitted). See /copyright-policy.",
+  "style": {
+    "font_family": "Inter, Arial, sans-serif",
+    "font_size_px_at_1080p": 58,
+    "font_weight": 700,
+    "text_color": "#FFFFFF",
+    "stroke_color": "#11131A",
+    "stroke_width_px": 4,
+    "background": "semi_transparent_dark_60pct",
+    "line_spacing": 1.15,
+    "max_chars_per_line": 38,
+    "max_lines": 2,
+    "vertical_safe_margin_pct": 12,
+    "horizontal_safe_margin_pct": 10,
+    "alignment": "center_bottom",
+    "min_cue_duration_seconds": 1.2,
+    "max_cue_duration_seconds": 7.0
+  },
+  "export_notes": [
+    "Export at least one soft-subtitle track (.srt or .vtt)",
+    "Keep captions clear of platform UI overlays",
+    "Verify timing after any transition or speed change"
+  ]
+}

@@ -1,0 +1,3 @@
+video,variant,change_made,date,metric_used,result_note
+example-video,A,Baseline,2026-12-31,click-through rate,Only run tests when the platform offers a valid comparison
+example-video,B,Text shortened,,,Log the date and source of every number

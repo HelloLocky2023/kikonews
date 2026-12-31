@@ -1,0 +1,2 @@
+# verify_content.py uses only the Python 3 standard library (3.9+).
+# No third-party packages are required for the auxiliary content checks.

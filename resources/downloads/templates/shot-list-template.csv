@@ -1,0 +1,5 @@
+shot_id,scene,description,type,duration_est,location,audio_note,status
+S01,Opening,Hook delivered to camera,A-roll,0:00-0:03,desk,clean VO,planned
+S02,Context,Workspace wide shot,B-roll,0:03-0:06,desk,music bed,planned
+S03,Demo,Screen capture of the key step,screen,0:06-0:25,desktop,VO + system audio,planned
+S04,Recap,Three points on screen,graphic,0:25-0:40,—,VO,planned
