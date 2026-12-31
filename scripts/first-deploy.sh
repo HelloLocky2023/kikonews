@@ -133,7 +133,8 @@ chmod 600 .env
 
 # 8. Nginx: pick the real FPM socket; use the HTTP bootstrap until a cert exists.
 if [ "${SKIP_NGINX:-}" != "1" ]; then
-  FPM_SOCKET="$(ls -1 /run/php/php*-fpm.sock 2>/dev/null | sort -V | tail -1 || true)"
+  FPM_SOCKET="$(ls -1 /run/php/php[0-9]*-fpm.sock 2>/dev/null | sort -V | tail -1 || true)"
+  [ -n "$FPM_SOCKET" ] || FPM_SOCKET="$(ls -1 /run/php/php-fpm.sock 2>/dev/null | tail -1 || true)"
   [ -n "$FPM_SOCKET" ] || die "no /run/php/php*-fpm.sock found; start php8.2-fpm (or set php-fpm socket path manually)"
   CERT="/etc/letsencrypt/live/$SITE_DOMAIN/fullchain.pem"
   if [ -f "$CERT" ]; then SRC="scripts/nginx-kikonews.conf"; else SRC="scripts/nginx-bootstrap.conf"; fi
