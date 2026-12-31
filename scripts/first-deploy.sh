@@ -7,8 +7,11 @@
 #
 # Optional: MYSQL_ROOT_PASSWORD (empty = try local socket/root without password),
 #   DEPLOY_DIR, REPO_URL, BRANCH, PHP_BIN, DB_NAME, DB_USER, DB_HOST, DB_PORT,
-#   SITE_DOMAIN, NGINX_SITE (default: kikonews), SKIP_NGINX=1, SKIP_CRON=1,
-#   ENABLE_TLS=1 (run certbot --nginx after the DNS A record resolves).
+#   SITE_DOMAIN, NGINX_SITE (default: kikonews), NGINX_HTTP_PORT (default: 80),
+#   SKIP_NGINX=1, SKIP_CRON=1, ENABLE_TLS=1 (certbot after DNS resolves).
+# If port 80 is owned by a shared reverse proxy/gateway, set NGINX_HTTP_PORT
+# to the host nginx port (e.g. 8080) and add the domain to that gateway's
+# server_name list; the site then works without touching other projects' servers.
 #
 # Safe to re-run: it never drops a database, never resets an existing .env,
 # and the seeder is idempotent (updateOrCreate).
@@ -36,6 +39,7 @@ DB_HOST="${DB_HOST:-127.0.0.1}"
 DB_PORT="${DB_PORT:-3306}"
 SITE_DOMAIN="${SITE_DOMAIN:-kikonews.com}"
 NGINX_SITE="${NGINX_SITE:-kikonews}"
+NGINX_HTTP_PORT="${NGINX_HTTP_PORT:-80}"
 DB_PASSWORD="${DB_PASSWORD:-}"
 MYSQL_ROOT_PASSWORD="${MYSQL_ROOT_PASSWORD:-}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-}"
@@ -155,11 +159,13 @@ if [ "${SKIP_NGINX:-}" != "1" ]; then
   if [ -f "$CERT" ]; then SRC="scripts/nginx-kikonews.conf"; else SRC="scripts/nginx-bootstrap.conf"; fi
   sed -e "s|unix:/run/php/php8.2-fpm.sock|unix:$FPM_SOCKET|" \
       -e "s|unix:__FPM_SOCKET__|unix:$FPM_SOCKET|" \
+      -e "s|^    listen 80;|    listen $NGINX_HTTP_PORT;|" \
+      -e "s|^    listen \[::\]:80;|    listen [::]:$NGINX_HTTP_PORT;|" \
       "$SRC" > "/etc/nginx/sites-available/$NGINX_SITE"
   ln -sfn "/etc/nginx/sites-available/$NGINX_SITE" "/etc/nginx/sites-enabled/$NGINX_SITE"
   nginx -t || die "nginx -t failed"
   systemctl reload nginx || die "nginx reload failed"
-  log "nginx site '$NGINX_SITE' enabled with $FPM_SOCKET ($(basename "$SRC"))"
+  log "nginx site '$NGINX_SITE' enabled on port $NGINX_HTTP_PORT with $FPM_SOCKET ($(basename "$SRC"))"
   if [ "${ENABLE_TLS:-}" = "1" ]; then
     have certbot || die "certbot not found (install python3-certbot-nginx)"
     certbot --nginx -d "$SITE_DOMAIN" -d "www.$SITE_DOMAIN" --non-interactive --agree-tos \
@@ -182,8 +188,8 @@ fi
 # 10. Local smoke test (DNS/TLS may not be ready yet, so resolve locally).
 if have curl; then
   for p in / /sitemap.xml /robots.txt; do
-    CODE="$(curl -sS -o /dev/null -m 15 -w '%{http_code}' --resolve "$SITE_DOMAIN:80:127.0.0.1" "http://$SITE_DOMAIN$p" || true)"
-    log "probe http://$SITE_DOMAIN$p -> ${CODE:-000}"
+    CODE="$(curl -sS -o /dev/null -m 15 -w '%{http_code}' --resolve "$SITE_DOMAIN:$NGINX_HTTP_PORT:127.0.0.1" "http://$SITE_DOMAIN:$NGINX_HTTP_PORT$p" || true)"
+    log "probe http://$SITE_DOMAIN:$NGINX_HTTP_PORT$p -> ${CODE:-000}"
   done
 fi
 
