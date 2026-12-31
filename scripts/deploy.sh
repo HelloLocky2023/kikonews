@@ -66,6 +66,8 @@ fi
 chmod -R u+rwX,go+rX "$DEPLOY_DIR"
 chgrp -R www-data storage bootstrap/cache 2>/dev/null || true
 chmod -R g+rwX storage bootstrap/cache 2>/dev/null || true
+chgrp www-data .env 2>/dev/null || true
+chmod 640 .env
 
 # 7. Verify.
 if [ -f "$DEPLOY_DIR/scripts/health-check.sh" ]; then

@@ -129,7 +129,10 @@ mkdir -p storage/framework/{cache,sessions,testing,views} storage/logs bootstrap
 chmod -R u+rwX,go+rX "$DEPLOY_DIR"
 chgrp -R www-data storage bootstrap/cache 2>/dev/null || true
 chmod -R g+rwX storage bootstrap/cache 2>/dev/null || true
-chmod 600 .env
+# PHP-FPM runs as www-data: it must be able to read .env when the config cache
+# is absent (after config:clear, package:discover, or a failed deploy).
+chgrp www-data .env 2>/dev/null || true
+chmod 640 .env
 
 # 8. Nginx: pick the real FPM socket; use the HTTP bootstrap until a cert exists.
 if [ "${SKIP_NGINX:-}" != "1" ]; then
