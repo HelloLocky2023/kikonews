@@ -1,7 +1,7 @@
 # Kikonews — Delivery & Test Report
 
 **Date:** 2026-12-31 (UTC+8)
-**Repository:** https://github.com/HelloLocky2023/kikonews (`main`, initial delivery `8017684`, 7 commits, 277 tracked files)
+**Repository:** https://github.com/HelloLocky2023/kikonews (`main`, initial delivery `8017684`, 10 commits, 277 tracked files; deployed `310a7dd`)
 **Server:** `140.150.227.150`, `/opt/kikonews` — Ubuntu 26.04.1 LTS, PHP 8.3.38, MySQL 8.4.13, Redis, Nginx + php8.3-fpm
 **Status:** code, content, database and Nginx site **deployed and verified over HTTP**; public HTTPS is **not live** because `kikonews.com` DNS does not point at this server (see §4).
 
@@ -23,7 +23,7 @@
 | Affiliate compliance & click stats | ✅ | `/go/` + `/out/` with open-redirect protection, 3 click-log tables, disclosure page; **no affiliate link seeded** (`affiliate_status=none`) |
 | Station search / read-only API | ✅ | `/search`, `/api/v1/*` (published content only); 7 endpoints return 200 |
 | Migrations, queues, scheduler | ✅ | 3 migration files / 24 tables on server, `QUEUE_CONNECTION=redis`, daily `kikonews:refresh-stats`, scheduler cron installed |
-| GitHub management | ✅ | Public repo, `main` default branch, 7 commits, 277 tracked files |
+| GitHub management | ✅ | Public repo, `main` default branch, 10 commits, 277 tracked files |
 | Deploy / rollback / backup / health-check scripts | ✅ | `scripts/first-deploy.sh`, `deploy.sh`, `rollback.sh`, `backup.sh` (verified), `health-check.sh` (17/17 pass), Nginx configs |
 | Python auxiliary | ✅ | `scripts/python/verify_content.py` (stdlib only) |
 | Final report | ✅ | this document |
@@ -70,6 +70,7 @@ Additional content: **5 tool comparisons**, **32 keyword records** (no invented 
 | Crontab | scheduler `* * * * * artisan schedule:run` + daily 03:30 backup; existing projects' cron lines preserved |
 | Nginx | `nginx -t` OK, site `kikonews` enabled, `fastcgi_pass unix:/run/php/php8.3-fpm.sock` |
 | Laravel log after final deploy | **0 errors** |
+| Config-cache resilience | `php artisan config:clear` (removes config.php) → `GET /` still **200**, then `config:cache` restored |
 | Public services untouched | dedicated `kikonews` MySQL database/user only; shared Redis with `kikonews:` prefix; other 4 Nginx sites and 2 cron entries intact |
 
 ### 2.3 Bugs found and fixed during real deployment
@@ -81,6 +82,8 @@ Static checks cannot catch runtime issues; the server run exposed and fixed:
 3. Skeleton `public/robots.txt` shadowed `FeedController::robots()`, so the sitemap directive was missing. Removed the static file; `robots.txt` now includes `Sitemap:`.
 4. `composer.lock` content-hash did not match `composer.json` (warning on every install). Synced with `composer update --lock`.
 5. FPM socket detection preferred the generic symlink; changed to pick the versioned `php8.3-fpm.sock` first.
+6. `.env` was mode 600 `root:root`, so PHP-FPM (`www-data`) could only work while `bootstrap/cache/config.php` existed — a `config:clear` or `composer install` caused every page to 500 with "No application encryption key" / sqlite fallback. Fixed to `640 root:www-data`; verified by deleting the config cache and hitting `/` (200).
+7. `first-deploy.sh` / `deploy.sh` ran `git reset --hard` on their own file, so bash continued reading a mutated file and silently skipped later steps. Both now re-exec from a stable `/tmp` copy (`KIKONEWS_BOOTSTRAP_COPY` / `KIKONEWS_DEPLOY_COPY` guard).
 
 ### Content quality pass
 
@@ -88,7 +91,7 @@ Removed or rewrote unverifiable claims: fake "we tested N tools over X weeks" be
 
 ## 3. Security review highlights
 
-- Credentials never written to git: `.env` (mode 600 on the server), `*.log`, `/backups/`, `/vendor`, `/node_modules` ignored. Generated DB/admin passwords live in `/root/.kikonews-credentials` (mode 600); the SSH password and AI key were only ever passed via environment variables.
+- Credentials never written to git: `.env` (mode 640 `root:www-data` on the server, unreadable by other users), `*.log`, `/backups/`, `/vendor`, `/node_modules` ignored. Generated DB/admin passwords live in `/root/.kikonews-credentials` (mode 600); the SSH password and AI key were only ever passed via environment variables.
 - Download delivery: published + `original_download` only, `realpath` containment under `resources/downloads`, nosniff header, hashed IP logging; Nginx denies direct file access.
 - Redirect guard rejects internal hosts, private/loopback ranges and bare IPs; affiliate/external clicks logged separately.
 - Forms: CSRF + honeypot + throttle; only salted IP hashes stored.
