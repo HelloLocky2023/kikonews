@@ -23,7 +23,7 @@
 | Affiliate compliance & click stats | ✅ | `/go/` + `/out/` with open-redirect protection, 3 click-log tables, disclosure page; **no affiliate link seeded** (`affiliate_status=none`) |
 | Station search / read-only API | ✅ | `/search`, `/api/v1/*` (published content only); 7 endpoints return 200 |
 | Migrations, queues, scheduler | ✅ | 3 migration files / 24 tables on server, `QUEUE_CONNECTION=redis`, daily `kikonews:refresh-stats`, scheduler cron installed |
-| GitHub management | ✅ | Public repo, `main` default branch, 10 commits, 277 tracked files |
+| GitHub management | ✅ | Public repo, `main` default branch, 13 commits, 277 tracked files |
 | Deploy / rollback / backup / health-check scripts | ✅ | `scripts/first-deploy.sh`, `deploy.sh`, `rollback.sh`, `backup.sh` (verified), `health-check.sh` (17/17 pass), Nginx configs |
 | Python auxiliary | ✅ | `scripts/python/verify_content.py` (stdlib only) |
 | Final report | ✅ | this document |
